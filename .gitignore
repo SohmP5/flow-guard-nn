@@ -1,0 +1,16 @@
+# Network traffic datasets
+*.pcap_ISCX.csv
+
+# Generated training and testing datasets
+data_splits/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Jupyter temporary files
+.ipynb_checkpoints/
+
+# Python virtual environments
+.venv/
+venv/
