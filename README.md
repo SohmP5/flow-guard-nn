@@ -1,27 +1,29 @@
 # Flow Guard
 
-**Network traffic analysis and machine learning research using the CICIDS2017 intrusion detection dataset.**
+**Team Peacock — CSCI 325 Final Project**
 
-Flow Guard is a Python-based project for exploring labeled network-flow data, preparing datasets, and experimenting with network intrusion detection workflows. The repository focuses on reproducible analysis code and notebooks rather than storing large raw or generated datasets in Git.
+Binary network intrusion detection on the **CIC-IDS2017** dataset using a PyTorch multilayer perceptron (`FlowMLP`) benchmarked against majority-class and logistic-regression baselines.
 
-> **Project scope:** This README describes the project structure and data-handling setup currently known. Specific models, preprocessing decisions, and evaluation results should be documented after they are verified in the notebook and scripts.
+This repository contains the shared data preparation pipeline (`prepare_data.py`), exploratory experiments (`flow_guard_experiments.ipynb`), and the final reproducible evaluation notebook (`flow_guard_final.ipynb`). Large raw CSV files and generated Parquet splits are kept outside Git.
 
-## Project objectives
+## Task definition
 
-- Explore labeled network traffic associated with benign activity and attack scenarios.
-- Prepare local data for machine learning experiments.
-- Document analytical and evaluation workflows in a Jupyter notebook.
-- Keep source code version-controlled while managing large data files outside Git.
+**Question:** Can the measurements of a single network flow distinguish benign traffic from attack traffic?
 
-## Dataset
+- **Task type:** Binary classification.
+- **Inputs:** 69 numeric flow-level features (packet counts and sizes, inter-arrival times, TCP flags, flow rates, and destination port) produced by `prepare_data.py`.
+- **Target:** `is_attack` (`0` = benign, `1` = attack). The original attack-type column (`Label`) is never used as a model input; it is retained strictly for error analysis and training-time rare-attack oversampling.
+- **Ground truth:** CIC-IDS2017 was captured in a lab testbed where scripted attacks were executed from known attacker machines on recorded schedules. This provides a practical supervision signal, though later audits (Engelen et al., 2021; Lanvin et al., 2022) documented capture and labeling issues, and our own cleaning removed 1,436 flows with identical features but conflicting labels.
 
-The project uses **CICIDS2017**, published by the Canadian Institute for Cybersecurity at the University of New Brunswick. The dataset provides labeled network-flow CSV files derived from network traffic and includes benign traffic and several attack scenarios.
+## Dataset and preprocessing
+
+The project uses **CIC-IDS2017**, published by the Canadian Institute for Cybersecurity at the University of New Brunswick.
 
 **Official dataset page:** https://www.unb.ca/cic/datasets/ids-2017.html
 
-### Local data files
+### Expected raw CSV files (not tracked in Git)
 
-The working dataset includes day-based files such as:
+Place the 8 CIC-IDS2017 CSV files in a `MachineLearningCVE/` subfolder (or alongside `prepare_data.py`):
 
 - `Monday-WorkingHours.pcap_ISCX.csv`
 - `Tuesday-WorkingHours.pcap_ISCX.csv`
@@ -32,7 +34,14 @@ The working dataset includes day-based files such as:
 - `Friday-WorkingHours-Afternoon-PortScan.pcap_ISCX.csv`
 - `Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv`
 
-These files are **not included in this repository**. Obtain the data from the official provider and retain the filenames expected by the local preparation script and notebook. The directory paths used by the code should be checked before running it.
+### Cleaning, splitting, and scaling (`prepare_data.py`)
+
+- **Cleaning:** Combines all 8 CSVs (`2,830,743` raw flows, 78 measurements + `Label`), fixes column/label formatting, drops 1 duplicated column (`Fwd Header Length.1`) and 8 constant columns (`69` features remain), and removes rows with `inf`/`NaN`, impossible negative values, exact duplicates, and conflicting labels (`1,436` rows) — leaving **`2,493,629` clean flows**.
+- **Stratified 70 / 15 / 15 split:** Stratified by the original multi-class `Label` with `SEED = 42` so every attack family appears proportionally in each split (~`17.05%` attack share across all splits).
+- **Two dataset sizes:**
+  - `full`: `1,745,540` train / `374,044` val / `374,045` test — used once for final training and evaluation.
+  - `sample` (10% stratified slice per split, minimum 10 rows per attack type or all available if fewer): `174,574` train / `37,413` val / `37,412` test — used for all 3-seed architecture, hyperparameter, imbalance, and ablation experiments.
+- **Leakage-free scaling:** Parquet splits are saved unscaled. `load_splits()` applies a signed log transform (`sign(x) * log1p(|x|)`) followed by `StandardScaler` fitted **strictly on the training split** and then applied to validation and test.
 
 ## Repository structure
 
@@ -40,86 +49,7 @@ These files are **not included in this repository**. Obtain the data from the of
 flow-guard/
 ├── .gitignore
 ├── README.md
-├── prepare_data.py         # Data preparation script
-└── flow_guard_final.ipynb  # Analysis / experimentation notebook
-```
+├── prepare_data.py               # Shared cleaning, splitting, and scaling pipeline
+├── flow_guard_experiments.ipynb  # Exploratory development notebook
+└── flow_guard_final.ipynb        # Final 3-seed evaluation and full-data notebook
 
-Additional files held **locally but ignored by Git** may include:
-
-```text
-data_splits/
-├── full/
-│   ├── train.parquet
-│   ├── val.parquet
-│   └── test.parquet
-└── sample/
-    ├── train.parquet
-    ├── val.parquet
-    └── test.parquet
-```
-
-The existence of the train, validation, and test files reflects the local project layout; it does not, by itself, establish the splitting strategy or rule out data leakage. See the code for the actual preparation and evaluation logic.
-
-## Getting started
-
-1. **Clone the repository** and open it in your Python development environment.
-2. **Create a Python environment** appropriate for your operating system and tools.
-3. **Review** `prepare_data.py` and the notebook imports to identify required dependencies and input paths. A pinned dependency file has not yet been documented for this project.
-4. **Download CICIDS2017** from the [official dataset page](https://www.unb.ca/cic/datasets/ids-2017.html), extract the required CSVs, and place them where the code expects them.
-5. **Prepare the data** using the procedure implemented in `prepare_data.py`. Confirm its expected arguments and entry point before running it.
-6. **Open** `flow_guard_final.ipynb` in Jupyter or a notebook-capable editor, check its paths, and run the cells in order.
-
-> **Reproducibility note:** Exact operating-system instructions, package versions, invocation commands, random seeds, and data-splitting rules have not been verified from the source files. Add them here once confirmed.
-
-## Data management
-
-Raw CICIDS2017 CSV files, generated Parquet splits, and Python caches remain on the development machine rather than in the GitHub repository.
-
-The `.gitignore` is configured to exclude patterns similar to:
-
-```gitignore
-*.pcap_ISCX.csv
-data_splits/
-__pycache__/
-*.pyc
-.ipynb_checkpoints/
-.venv/
-venv/
-```
-
-This keeps version control focused on source files and documentation. The ignored datasets must be acquired or recreated separately by each contributor. Do not commit private credentials, sensitive captures, or other data without appropriate authorization.
-
-## Workflow
-
-1. Obtain the source traffic-flow CSVs.
-2. Examine and prepare the data using `prepare_data.py`.
-3. Store generated artifacts locally, where needed, under `data_splits/`.
-4. Perform and document experiments in `flow_guard_final.ipynb`.
-5. Record the evaluation setup and results transparently before making performance claims.
-
-The exact transformations, features, algorithms, and metrics should be taken from the source code rather than inferred from the filenames.
-
-## Evaluation and results
-
-**To document after validation:**
-
-- Task definition and target labels (for example, binary versus multiclass classification)
-- Preprocessing and feature-selection steps
-- Train/validation/test split methodology, including safeguards against leakage
-- Models and hyperparameters evaluated
-- Metrics and test-set results
-- Limitations and opportunities for improvement
-
-## Limitations
-
-- This repository does not include the data needed to reproduce experiments immediately after cloning.
-- Dataset preprocessing and model evaluation must be checked for train/test leakage and other sources of bias.
-- A model evaluated on CICIDS2017 should not be assumed to generalize to live networks without further validation.
-- This project is for research and experimentation, not a claim of production-grade intrusion prevention capability.
-
-## Dataset attribution
-
-CICIDS2017 is provided by the **Canadian Institute for Cybersecurity, University of New Brunswick**. Please follow the provider's usage and citation guidance:
-
-- [CICIDS2017 official dataset page](https://www.unb.ca/cic/datasets/ids-2017.html)
-- Sharafaldin, I., Lashkari, A. H., and Ghorbani, A. A. (2018). *Toward Generating a New Intrusion Detection Dataset and Intrusion Traffic Characterization*. 4th International Conference on Information Systems Security and Privacy (ICISSP).
