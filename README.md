@@ -110,8 +110,6 @@ The exact transformations, features, algorithms, and metrics should be taken fro
 - Metrics and test-set results
 - Limitations and opportunities for improvement
 
-No accuracy, precision, recall, F1, or other benchmark score is claimed in this README without verified experimental output.
-
 ## Limitations
 
 - This repository does not include the data needed to reproduce experiments immediately after cloning.
@@ -125,7 +123,3 @@ CICIDS2017 is provided by the **Canadian Institute for Cybersecurity, University
 
 - [CICIDS2017 official dataset page](https://www.unb.ca/cic/datasets/ids-2017.html)
 - Sharafaldin, I., Lashkari, A. H., and Ghorbani, A. A. (2018). *Toward Generating a New Intrusion Detection Dataset and Intrusion Traffic Characterization*. 4th International Conference on Information Systems Security and Privacy (ICISSP).
-
-## Project license
-
-A license for the Flow Guard **source code** has not been specified here. Add a `LICENSE` file if you intend to clarify permissions for others to reuse or modify the code. The dataset has separate terms from the project source code.
